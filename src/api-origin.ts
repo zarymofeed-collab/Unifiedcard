@@ -1,5 +1,9 @@
 const approvedOrigin = "https://srv2068402.hstgr.cloud";
 const configuredOrigin = import.meta.env.VITE_API_ORIGIN;
+const productionHosts = new Set([
+  "unifiedcard.pages.dev",
+  "unifiedcard.zarymofeed.workers.dev",
+]);
 
 if (configuredOrigin && configuredOrigin !== approvedOrigin) {
   throw new Error("Unapproved Unifiedcard API origin");
@@ -7,4 +11,4 @@ if (configuredOrigin && configuredOrigin !== approvedOrigin) {
 
 export const apiOrigin =
   configuredOrigin ||
-  (location.hostname === "unifiedcard.pages.dev" ? approvedOrigin : "");
+  (productionHosts.has(location.hostname) ? approvedOrigin : "");

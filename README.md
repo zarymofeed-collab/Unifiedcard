@@ -18,6 +18,8 @@ npm start
 
 ## Cloudflare Pages
 
+واجهة الإنتاج على Cloudflare Workers متاحة عبر `unifiedcard.zarymofeed.workers.dev`. خدمة `unifiedcard` تبني الفرع `main` باستخدام `npm run build` وتنشر ملفات `dist` كأصول ثابتة. تستخدم الواجهة على هذا النطاق عنوان الـAPI المعتمد على الـVPS.
+
 المشروع المطلوب `unifiedcard` من تكامل GitHub مع `zarymofeed-collab/Unifiedcard`، وفرع الإنتاج `main`. اختر Vite، واجعل أمر البناء `npm run build` ومجلد المخرجات `dist`. يحدد `.node-version` إصدار Node. تنقل Vite قواعد المسارات ورؤوس الحماية من `public` إلى `dist`.
 
 تتصل نسخة `unifiedcard.pages.dev` بالـAPI على `https://srv2068402.hstgr.cloud`. يسمح الـAPI بهذا المصدر تحديداً وبنطاق الـVPS نفسه. نسخ المعاينة على نطاقات فرعية لا تتصل بالـAPI الفعلي. إعداد البناء الاختياري `VITE_API_ORIGIN` يقبل عنوان الـVPS المحدد فقط. تنشر Pages ملفات الواجهة الثابتة، ويعمل Express وRedis على الـVPS.

@@ -1,4 +1,7 @@
-const approved = new Set(["https://unifiedcard.pages.dev"]);
+const approved = new Set([
+  "https://unifiedcard.pages.dev",
+  "https://unifiedcard.zarymofeed.workers.dev",
+]);
 
 export function apiCors(req, res, next) {
   res.vary("Origin");

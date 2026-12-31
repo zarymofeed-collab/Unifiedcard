@@ -34,19 +34,24 @@ test("isolated API restart, Arabic routes, owner portal, recovery and print", as
         503,
       );
       if (i === 0) {
-        const origin = "https://unifiedcard.pages.dev";
-        const preflight = await fetch(base + "/api/lookup", {
-          method: "OPTIONS",
-          headers: { Origin: origin, "Access-Control-Request-Method": "POST" },
-        });
-        assert.equal(preflight.status, 204);
-        assert.equal(
-          preflight.headers.get("access-control-allow-origin"),
-          origin,
-        );
-        assert.match(preflight.headers.get("vary"), /Origin/i);
+        for (const origin of [
+          "https://unifiedcard.pages.dev",
+          "https://unifiedcard.zarymofeed.workers.dev",
+        ]) {
+          const preflight = await fetch(base + "/api/lookup", {
+            method: "OPTIONS",
+            headers: { Origin: origin, "Access-Control-Request-Method": "POST" },
+          });
+          assert.equal(preflight.status, 204);
+          assert.equal(
+            preflight.headers.get("access-control-allow-origin"),
+            origin,
+          );
+          assert.match(preflight.headers.get("vary"), /Origin/i);
+        }
         for (const foreign of [
           "https://unifiedcard.pages.dev.example.org",
+          "https://unifiedcard.zarymofeed.workers.dev.example.org",
           "null",
         ]) {
           const denied = await fetch(base + "/api/config", {
