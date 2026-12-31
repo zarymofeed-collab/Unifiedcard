@@ -38,7 +38,7 @@ def migration():
     if exists(select from pg_tables where schemaname='public') or exists(select from auth.users)
     then raise exception 'project is not empty'; end if; end$$;"""]
     for f in sorted((ROOT/"supabase"/"migrations").glob("*.sql")):
-        text = f.read_text().strip()
+        text = f.read_text(encoding="utf-8").strip()
         if not text.startswith("begin;") or not text.endswith("commit;"):
             sys.exit("unexpected migration structure")
         parts.append(text[6:-7])
@@ -61,4 +61,4 @@ if __name__=="__main__":
         if int(result["unprotected"]) or not int(result["tables"]):
             sys.exit("RLS or schema verification failed")
     if mode=="test":
-        print(query((ROOT/"tests"/"acceptance.sql").read_text()))
+        print(query((ROOT/"tests"/"acceptance.sql").read_text(encoding="utf-8")))

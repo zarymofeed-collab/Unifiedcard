@@ -3,18 +3,31 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
-test("isolated API restart, five Arabic routes, simulated batch PDF and downloads", async () => {
+
+async function waitForApi(proc, base) {
+  for (let attempt = 0; attempt < 100 && proc.exitCode === null; attempt++) {
+    const response = await fetch(base + "/api/live").catch(() => null);
+    if (response?.ok) return response;
+    await delay(100);
+  }
+  throw new Error("Isolated API failed to start");
+}
+
+test("isolated API restart, six Arabic routes, simulated batch PDF and downloads", async () => {
   const base = "http://127.0.0.1:3100";
   for (let i = 0; i < 2; i++) {
+    const env = { ...process.env };
+    for (const name of Object.keys(env)) {
+      if (name.toUpperCase().startsWith("UR_")) delete env[name];
+    }
     const proc = spawn(process.execPath, ["api.mjs"], {
-      env: { PATH: process.env.PATH },
+      env,
       stdio: "inherit",
     });
     try {
-      await new Promise((r) => setTimeout(r, 900));
-      assert.equal(proc.exitCode, null);
-      assert.equal((await fetch(base + "/api/live")).status, 200);
+      assert.equal((await waitForApi(proc, base)).status, 200);
       assert.equal((await fetch(base + "/api/ready")).status, 503);
       assert.equal(
         (await fetch(base + "/api/issue", { method: "POST" })).status,
@@ -50,6 +63,9 @@ test("isolated API restart, five Arabic routes, simulated batch PDF and download
           const p = await browser.newPage({
             viewport: { width: 390, height: 844 },
           });
+          await p.goto(base);
+          await p.getByRole("heading", { name: "الكرت الموحد للشبكات" }).waitFor();
+          assert.equal(await p.getByRole("link", { name: "سجّل شبكتك" }).getAttribute("href"), "/register");
           for (const route of [
             "admin",
             "owner",
@@ -71,6 +87,8 @@ test("isolated API restart, five Arabic routes, simulated batch PDF and download
           }
           await p.selectOption("[name=province]", "عدن");
           assert.equal(await p.locator("[name=district] option").count(), 8);
+          assert.ok(await p.locator("[name=area]").isVisible());
+          assert.ok(await p.locator("[name=password_confirmation]").isVisible());
           await checkPrint(browser, base);
         } finally {
           await browser.close();

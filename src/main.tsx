@@ -89,6 +89,7 @@ const fields: Record<string, string> = {
   address: "العنوان",
   province: "المحافظة",
   district: "المديرية",
+  area: "المنطقة",
   plan_id: "معرّف الباقة",
 };
 const forms: Record<string, string[]> = {
@@ -321,7 +322,10 @@ function App() {
         return;
       }
       if (op === "register") {
-        const { email, password, ...meta } = d;
+        const { email, password, password_confirmation, ...meta } = d;
+        if (password !== password_confirmation) {
+          return message("كلمة المرور وتأكيدها غير متطابقين");
+        }
         const { error } = await db.auth.signUp({
           email,
           password,
@@ -473,6 +477,10 @@ function App() {
               {op === "register" && (
                 <>
                   <label>
+                    تأكيد كلمة المرور
+                    <input name="password_confirmation" type="password" autoComplete="new-password" required />
+                  </label>
+                  <label>
                     المحافظة
                     <select
                       name="province"
@@ -490,6 +498,10 @@ function App() {
                         <option key={g}>{g}</option>
                       ))}
                     </select>
+                  </label>
+                  <label>
+                    المنطقة
+                    <input name="area" required maxLength={120} />
                   </label>
                   <label>
                     <input type="checkbox" required /> أوافق على تقديم بيانات
@@ -720,4 +732,44 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+function Home() {
+  return (
+    <>
+      <header><b dir="ltr">◈ Unifiedcard</b></header>
+      <main className="landing">
+        <section className="landing-hero">
+          <h1>الكرت الموحد للشبكات</h1>
+          <p>استخدم كرتًا واحدًا عبر الشبكات المشاركة والمفعّلة، مع الاحتفاظ بالرصيد ومدة الصلاحية عند الانتقال بينها.</p>
+          <nav aria-label="خدمات الكرت الموحد" className="landing-links">
+            <a href="/customer">تحقق من رصيد كرتك</a>
+            <a href="/register">سجّل شبكتك</a>
+            <a href="/owner">تسجيل الدخول</a>
+          </nav>
+        </section>
+        <div className="landing-details">
+          <section>
+            <h2>كيف تستخدم الكرت؟</h2>
+            <ol>
+              <li>اشترِ كرتًا موحدًا من نقطة بيع معتمدة.</li>
+              <li>اتصل بشبكة مشاركة وأدخل بيانات الكرت في بوابة الشبكة.</li>
+              <li>راجع الرصيد والصلاحية من بوابة العميل.</li>
+            </ol>
+          </section>
+          <section>
+            <h2>لأصحاب الشبكات</h2>
+            <p>أنشئ حسابًا وأكّد بريدك الإلكتروني. بعد اعتماد الشبكة وتجهيز الربط، تابع الجلسات والاستهلاك ومستحقات شبكتك من لوحة التحكم.</p>
+            <a href="/owner">الدخول إلى لوحة الشبكة والدعم</a>
+          </section>
+        </div>
+        <nav aria-label="لوحات العمل" className="landing-links">
+          <a href="/pos">نقاط البيع والموزعون</a>
+          <a href="/admin">لوحة الإدارة</a>
+        </nav>
+      </main>
+    </>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  window.location.pathname === "/" ? <Home /> : <App />,
+);

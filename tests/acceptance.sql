@@ -3,8 +3,11 @@ do $$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); ra uuid; rb uuid; na uuid; nb uuid; p uuid; v uuid; batch uuid; card uuid; req uuid:=gen_random_uuid(); code text:=gen_random_uuid()::text; caught boolean:=false;
 begin
 insert into auth.users(id,email_confirmed_at,raw_user_meta_data)
-select uid,now(),jsonb_build_object('full_name','acceptance','network','acceptance','phone','test','province','test','district','test','terms',true)
+select uid,now(),jsonb_build_object('full_name','acceptance','network','acceptance','phone','test','province','test','district','test','area','acceptance area','terms',true)
 from unnest(array[a,b]) as t(uid);
+if (select area from profiles where id=a) is distinct from 'acceptance area' then
+  raise exception 'registration area was not saved';
+end if;
 select id into strict na from networks where owner_id=a;
 select id into strict nb from networks where owner_id=b;
 update networks set enabled=true where id in (na,nb);

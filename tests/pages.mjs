@@ -7,7 +7,7 @@ if (base.protocol !== "https:" && base.hostname !== "127.0.0.1") {
 }
 
 const routes = {
-  "/": "بوابة العميل",
+  "/": "الكرت الموحد للشبكات",
   "/admin": "الإدارة",
   "/register": "تسجيل شبكة",
   "/owner": "صاحب الشبكة",

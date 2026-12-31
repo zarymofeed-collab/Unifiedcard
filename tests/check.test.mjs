@@ -55,7 +55,8 @@ for (const name of readdirSync("supabase/migrations"))
     assert.deepEqual((await parse(sql)).errors, []);
   });
 test("empty-project migration and acceptance syntax", async () => {
-  const sql = execFileSync("python3", ["ops/supabase.py", "render"], {
+  const python = process.platform === "win32" ? "python" : "python3";
+  const sql = execFileSync(python, ["ops/supabase.py", "render"], {
     encoding: "utf8",
   });
   assert.deepEqual((await parse(sql)).errors, []);
