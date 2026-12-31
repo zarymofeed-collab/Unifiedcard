@@ -89,6 +89,56 @@ test("isolated API restart, six Arabic routes, simulated batch PDF and downloads
           assert.equal(await p.locator("[name=district] option").count(), 8);
           assert.ok(await p.locator("[name=area]").isVisible());
           assert.ok(await p.locator("[name=password_confirmation]").isVisible());
+          await p.route("**/api/config", (route) => route.fulfill({
+            json: {
+              url: base,
+              key: "mock-publishable-key",
+            },
+          }));
+          await p.route(/\/auth\/v1\/recover\?/, async (route) => {
+            assert.equal(route.request().postDataJSON().email, "owner@example.test");
+            assert.equal(new URL(route.request().url()).searchParams.get("redirect_to"), base + "/recover");
+            await route.fulfill({ json: {} });
+          });
+          await p.route("**/auth/v1/verify", async (route) => {
+            const payload = route.request().postDataJSON();
+            assert.equal(payload.type, "recovery");
+            if (payload.token_hash === "invalid-test-token") {
+              return route.fulfill({ status: 403, json: { code: "otp_expired", msg: "Expired test token" } });
+            }
+            assert.equal(payload.token_hash, "valid-test-token");
+            await route.fulfill({ json: {
+              access_token: "mock-access-token",
+              refresh_token: "mock-refresh-token",
+              expires_in: 3600,
+              user: { id: "test-owner" },
+            } });
+          });
+          await p.route("**/auth/v1/user", async (route) => {
+            assert.equal(route.request().method(), "PUT");
+            assert.equal(route.request().postDataJSON().password, "Example-test-only-password");
+            await route.fulfill({ json: { id: "test-owner" } });
+          });
+          await p.route(/\/auth\/v1\/logout(?:\?|$)/, (route) => route.fulfill({ status: 204 }));
+          p.setDefaultTimeout(6000);
+          await p.goto(base + "/owner");
+          await p.getByRole("button", { name: "نسيت كلمة المرور" }).click();
+          await p.locator("[name=email]").fill("owner@example.test");
+          await p.locator("form button").click();
+          await p.getByText("إذا كان البريد مسجلاً").waitFor();
+          await p.goto(base + "/recover?token_hash=invalid-test-token");
+          await p.getByText("رابط الاستعادة غير صالح").waitFor();
+          assert.equal(p.url(), base + "/recover");
+          assert.equal(await p.locator("form").count(), 0);
+          await p.goto(base + "/recover?token_hash=valid-test-token");
+          await p.locator("[name=password]").fill("Example-test-only-password");
+          await p.locator("[name=password_confirmation]").fill("different-password");
+          await p.locator("form button").click();
+          await p.getByText("كلمة المرور وتأكيدها غير متطابقين").waitFor();
+          await p.locator("[name=password_confirmation]").fill("Example-test-only-password");
+          await p.locator("form button").click();
+          await p.getByText("تم تحديث كلمة المرور").waitFor();
+          await p.unrouteAll();
           await checkPrint(browser, base);
         } finally {
           await browser.close();

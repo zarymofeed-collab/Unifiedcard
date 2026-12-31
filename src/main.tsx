@@ -55,6 +55,7 @@ const fields: Record<string, string> = {
   phone: "الهاتف",
   email: "البريد الإلكتروني",
   password: "كلمة المرور",
+  password_confirmation: "تأكيد كلمة المرور",
   network: "اسم الشبكة",
   network_id: "معرّف الشبكة",
   version: "الإصدار",
@@ -148,7 +149,7 @@ function input(name: string) {
             "bps",
           ].includes(name)
         }
-        type={["password", "email"].includes(name) ? name : "text"}
+        type={name === "password_confirmation" ? "password" : ["password", "email"].includes(name) ? name : "text"}
         defaultValue={
           (
             { devices: 1, concurrent: 1, count: 10, length: 18 } as Record<
@@ -233,6 +234,8 @@ function App() {
     [sort, order] = useState(""),
     [rev, refresh] = useState(0);
   const [span, period] = useState("day");
+  const [resetRequested, setResetRequested] = useState(false);
+  const [recoveryVerified, setRecoveryVerified] = useState(false);
   const admin = roles.some((x) => ["admin", "super_admin"].includes(x)),
     pay = roles.some((x) => ["accountant", "super_admin"].includes(x));
   const dashboard =
@@ -242,7 +245,17 @@ function App() {
       const r = await fetch(apiOrigin + "/api/config");
       const cfg = await r.json();
       if (!r.ok) return message(cfg.error);
-      db = createClient(cfg.url, cfg.key, { auth: { persistSession: false } });
+      db = createClient(cfg.url, cfg.key, {
+        auth: { persistSession: false, detectSessionInUrl: path !== "recover" },
+      });
+      if (path === "recover") {
+        const tokenHash = new URLSearchParams(location.search).get("token_hash");
+        history.replaceState(null, "", "/recover");
+        if (!tokenHash) return message("افتح رابط الاستعادة من بريدك الإلكتروني");
+        const { error } = await db.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+        if (error) return message("رابط الاستعادة غير صالح أو منتهي الصلاحية");
+        setRecoveryVerified(true);
+      }
       setReady(true);
       message("");
     })().catch(() => message("تعذر الاتصال بالخدمة"));
@@ -285,6 +298,24 @@ function App() {
     wait(true);
     message("");
     try {
+      if (op === "reset_request") {
+        const { error } = await db.auth.resetPasswordForEmail(d.email, {
+          redirectTo: location.origin + "/recover",
+        });
+        if (error) throw error;
+        return message("إذا كان البريد مسجلاً فستصلك رسالة لاستعادة كلمة المرور");
+      }
+      if (op === "reset_password") {
+        if (!recoveryVerified) return;
+        if (d.password !== d.password_confirmation) {
+          return message("كلمة المرور وتأكيدها غير متطابقين");
+        }
+        const { error } = await db.auth.updateUser({ password: d.password });
+        if (error) throw error;
+        setRecoveryVerified(false);
+        await db.auth.signOut();
+        return message("تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة");
+      }
       if (op === "login") {
         const { error } = await db.auth.signInWithPassword({
           email: d.email,
@@ -406,9 +437,13 @@ function App() {
       ? ["register", "full_name", "network", "phone", "email", "password"]
       : path === "customer"
         ? ["lookup", "code"]
-        : ["login", "email", "password"];
+        : path === "recover"
+          ? ["reset_password", "password", "password_confirmation"]
+          : resetRequested
+            ? ["reset_request", "email"]
+            : ["login", "email", "password"];
   const show =
-    !dashboard ||
+    (!dashboard && (path !== "recover" || recoveryVerified)) ||
     (op &&
       ((path === "owner" &&
         ["network", "router", "branch", "ticket", "withdraw"].includes(op)) ||
@@ -461,12 +496,20 @@ function App() {
               ))}
         </aside>
         <div className="min-w-0 flex-1">
-          <h1>{dashboard ? tables[tab] : routes[path]}</h1>
+          <h1>{dashboard ? tables[tab] : path === "recover" || resetRequested ? "استعادة كلمة المرور" : routes[path]}</h1>
           {msg && <p role="status">{msg}</p>}
           {busy && <progress />}
+          {(op === "login" || op === "reset_request") && (
+            <button type="button" disabled={busy} onClick={() => {
+              setResetRequested(!resetRequested);
+              message("");
+            }}>
+              {resetRequested ? "العودة إلى تسجيل الدخول" : "نسيت كلمة المرور"}
+            </button>
+          )}
           {show && (
             <form
-              key={tab}
+              key={op + tab}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (ready)
@@ -532,6 +575,8 @@ function App() {
                 {(
                   {
                     login: "دخول",
+                    reset_request: "إرسال رابط الاستعادة",
+                    reset_password: "حفظ كلمة المرور الجديدة",
                     register: "تسجيل",
                     lookup: "استعلام",
                     issue: "إصدار الكروت",

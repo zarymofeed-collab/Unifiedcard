@@ -115,7 +115,7 @@ app.post("/api/:op", async (req, res) => {
   res.json({ data, codes });
 });
 app.use(express.static("dist"));
-app.get(["/", "/admin", "/owner", "/register", "/pos", "/customer"], (_, res) =>
+app.get(["/", "/admin", "/owner", "/register", "/pos", "/customer", "/recover"], (_, res) =>
   res.sendFile("index.html", { root: "dist" }),
 );
 app.use((err, req, res, next) => res.sendStatus(500));
