@@ -84,6 +84,7 @@ test("isolated API restart, Arabic routes, owner portal, recovery and print", as
                 () => document.documentElement.scrollWidth <= innerWidth,
               ),
               true,
+              `Horizontal overflow on /${route}`,
             );
           }
           await p.goto(base + "/register");
@@ -179,11 +180,17 @@ test("isolated API restart, Arabic routes, owner portal, recovery and print", as
             assert.equal(owner.url(), base + "/owner");
             await owner.reload();
             await owner.getByRole("heading", { name: /مالك تجريبي/ }).waitFor();
+            await owner.getByRole("navigation", { name: "أقسام لوحة المالك" })
+              .getByRole("button", { name: "الراوترات" }).click();
+            assert.equal(await owner.locator("[name=network_id]").count(), 0);
             await owner.getByRole("button", { name: "إضافة راوتر" }).click();
             await owner.getByRole("button", { name: "تفاصيل الربط" }).click();
             await owner.getByRole("heading", { name: "تعليمات الربط" }).waitFor();
             assert.equal(await owner.locator("[name=network_id]").inputValue(), "test-network");
             assert.ok(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            assert.equal(new URL(owner.url()).searchParams.get("view"), "network_routers");
+            await owner.reload();
+            await owner.getByRole("button", { name: "تفاصيل الربط" }).waitFor();
           } finally {
             await owner.close();
           }

@@ -16,6 +16,19 @@ const routes: Record<string, string> = {
   pos: "نقطة البيع",
   admin: "الإدارة",
 };
+
+const ownerSections = [
+  { name: "حسابي", tabs: ["summary", "networks", "branches", "profiles"] },
+  { name: "الراوترات", tabs: ["network_routers", "radacct"] },
+  { name: "التقارير", tabs: ["usage_report", "usage_ledger"] },
+  { name: "المحفظة والمستحقات", tabs: ["wallets", "wallet_transactions", "withdrawal_requests", "invoices", "settlements"] },
+  { name: "الدعم والإشعارات", tabs: ["support_tickets", "notifications"] },
+];
+
+function ownerTabFromUrl() {
+  const tab = new URLSearchParams(location.search).get("view");
+  return ownerSections.some((section) => tab && section.tabs.includes(tab)) ? tab! : "summary";
+}
 const tables: Record<string, string> = {
   summary: "نظرة عامة",
   usage_report: "تقارير الاستهلاك اليومية",
@@ -241,7 +254,7 @@ function App() {
     [busy, wait] = useState(false),
     [roles, setRoles] = useState<string[]>([]),
     [province, choose] = useState(Object.keys(areas)[0]),
-    [tab, open] = useState(path === "pos" ? "sales_transactions" : "summary"),
+    [tab, open] = useState(() => path === "owner" ? ownerTabFromUrl() : path === "pos" ? "sales_transactions" : "summary"),
     [rows, list] = useState<any[]>([]),
     [codes, print] = useState<string[]>([]),
     [q, search] = useState(""),
@@ -250,6 +263,7 @@ function App() {
     [rev, refresh] = useState(0);
   const [span, period] = useState("day");
   const [ownerSnapshot, setOwnerSnapshot] = useState<OwnerSnapshot>();
+  const [routerFormOpen, setRouterFormOpen] = useState(false);
   const [resetRequested, setResetRequested] = useState(false);
   const [recoveryVerified, setRecoveryVerified] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -260,6 +274,19 @@ function App() {
     pay = roles.some((x) => ["accountant", "super_admin"].includes(x));
   const dashboard =
     ready && roles.length > 0 && ["owner", "admin", "pos"].includes(path);
+  useEffect(() => {
+    if (path !== "owner") return;
+    function restoreOwnerView() {
+      open(ownerTabFromUrl());
+      setRouterFormOpen(false);
+      go(0);
+      order("");
+      search("");
+      message("");
+    }
+    window.addEventListener("popstate", restoreOwnerView);
+    return () => window.removeEventListener("popstate", restoreOwnerView);
+  }, []);
   useEffect(() => {
     (async () => {
       const r = await fetch(apiOrigin + "/api/config");
@@ -451,28 +478,26 @@ function App() {
       wait(false);
     }
   }
+  const ownerDashboard = dashboard && path === "owner";
+  const ownerSection = ownerDashboard ? ownerSections.find((section) => section.tabs.includes(tab)) : undefined;
+  function selectTab(section: string) {
+    if (ownerDashboard && section !== tab) {
+      const url = new URL(location.href);
+      if (section === "summary") url.searchParams.delete("view");
+      else url.searchParams.set("view", section);
+      history.pushState(null, "", url);
+    }
+    if (section !== "network_routers") setRouterFormOpen(false);
+    open(section);
+    go(0);
+    order("");
+    search("");
+    message("");
+  }
   const allowed =
     path === "pos"
       ? ["sales_transactions", "sales_points", "inventory"]
-      : path === "owner"
-        ? [
-            "summary",
-            "networks",
-            "branches",
-            "network_routers",
-            "radacct",
-            "usage_report",
-            "usage_ledger",
-            "wallets",
-            "wallet_transactions",
-            "withdrawal_requests",
-            "invoices",
-            "settlements",
-            "notifications",
-            "support_tickets",
-            "profiles",
-          ]
-        : admin
+      : admin
           ? Object.keys(tables)
           : pay
             ? ["withdrawal_requests"]
@@ -492,7 +517,7 @@ function App() {
     (!dashboard && (path !== "recover" || recoveryVerified)) ||
     (op &&
       ((path === "owner" &&
-        ["network", "router", "branch", "ticket", "withdraw"].includes(op)) ||
+        (["network", "branch", "ticket", "withdraw"].includes(op) || (op === "router" && routerFormOpen))) ||
         (admin && ["issue", "plan", "point"].includes(op)) ||
         (path === "pos" && op === "sell")));
   return (
@@ -513,20 +538,18 @@ function App() {
           </button>
         )}
       </header>
-      <main className={["register", "login", "recover"].includes(path) ? "auth-layout" : undefined}>
-        <aside>
+      <main className={ownerDashboard ? "owner-layout" : ["register", "login", "recover"].includes(path) ? "auth-layout" : undefined}>
+        {ownerDashboard ? <nav className="owner-nav" aria-label="أقسام لوحة المالك">
+          {ownerSections.map((section) => <button key={section.name} type="button"
+            aria-current={section === ownerSection ? "true" : undefined}
+            onClick={() => selectTab(section.tabs[0])}>{section.name}</button>)}
+        </nav> : <aside>
           {dashboard
             ? allowed.map((t) => (
                 <button
                   className={t === tab ? "active" : ""}
                   key={t}
-                  onClick={() => {
-                    open(t);
-                    go(0);
-                    order("");
-                    search("");
-                    message("");
-                  }}
+                  onClick={() => selectTab(t)}
                 >
                   {path === "owner" && t === "summary" ? "حسابي" : tables[t]}
                 </button>
@@ -540,17 +563,28 @@ function App() {
                   {v}
                 </a>
               ))}
-        </aside>
+        </aside>}
         <div className="min-w-0 flex-1">
+          {ownerSection && <nav className="owner-subnav" aria-label={ownerSection.name}>
+            {ownerSection.tabs.map((item) => <button key={item} type="button"
+              aria-current={tab === item ? "page" : undefined}
+              onClick={() => selectTab(item)}>{item === "summary" ? "ملخص الحساب" : tables[item]}</button>)}
+          </nav>}
+          <div className={path === "register" ? "registration-grid" : undefined}>
           {path === "register" && <section className="brand-banner">
             <h2>شبكتك ضمن الكرت الموحد</h2>
             <p>استقبل حاملي الكرت الموحد في شبكتك، وتابع الجلسات والاستهلاك من لوحة المالك.</p>
             <details><summary>كيف يُحسب الاستهلاك؟</summary><p>تسجل الجلسات بايتات الاستخدام. الميجابايت المحاسبية تساوي مليون بايت.</p></details>
             <details><summary>كيف أتابع مستحقاتي؟</summary><p>تعرض المحفظة صافي المستحقات بعد العمولة، ويمكنك إرسال طلب صرف من لوحة المالك.</p></details>
           </section>}
+          <div className={path === "register" ? "registration-card" : undefined}>
           <h1>{dashboard ? tables[tab] : path === "recover" || resetRequested ? "استعادة كلمة المرور" : routes[path]}</h1>
           {msg && <p role="status">{msg}</p>}
           {busy && <progress />}
+          {ownerDashboard && tab === "network_routers" && <button type="button"
+            aria-expanded={routerFormOpen} onClick={() => setRouterFormOpen(!routerFormOpen)}>
+            {routerFormOpen ? "إغلاق نموذج الإضافة" : "إضافة راوتر"}
+          </button>}
           {(op === "login" || op === "reset_request") && (
             <button type="button" disabled={busy} onClick={() => {
               setResetRequested(!resetRequested);
@@ -594,7 +628,7 @@ function App() {
                 <>
                   <label>
                     تأكيد كلمة المرور
-                    <input name="password_confirmation" type="password" autoComplete="new-password" required />
+                    <input name="password_confirmation" type={passwordVisible ? "text" : "password"} autoComplete="new-password" required />
                   </label>
                   <label>
                     المحافظة
@@ -662,12 +696,17 @@ function App() {
               {op === "login" && <a href="/register">إنشاء حساب جديد</a>}
             </form>
           )}
+          </div>
+          </div>
           {tab === "card_batches" && codes.length > 0 && (
             <Print codes={codes} />
           )}
           {dashboard && path === "owner" && tab === "summary" && ownerSnapshot &&
             <>
-              <OwnerOverview data={ownerSnapshot} openRouters={() => open("network_routers")} />
+              <OwnerOverview data={ownerSnapshot} openRouters={() => {
+                selectTab("network_routers");
+                setRouterFormOpen(true);
+              }} />
               {ownerSnapshot.networks.map((network) =>
                 <OwnerLocation key={network.id + JSON.stringify(network.location)} network={network} busy={busy}
                   save={(target, location) => run("network_location", { target, location })} />)}

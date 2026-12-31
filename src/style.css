@@ -227,19 +227,63 @@ article img {
 .auth-layout aside a {
   width: auto;
 }
-.auth-layout > div {
-  display: flow-root;
+.registration-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
 }
-@media (min-width: 830px) {
-  .auth-layout .brand-banner {
-    float: left;
-    width: 36%;
-    margin-inline-start: 20px;
-    min-height: 290px;
+.registration-grid .brand-banner {
+  margin: 0;
+}
+.registration-card {
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 30px);
+}
+.registration-card :is(label, input, select) {
+  min-width: 0;
+}
+.registration-card form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  border: 0;
+  padding: 0;
+  margin-bottom: 0;
+}
+@media (min-width: 760px) {
+  .registration-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: stretch;
   }
 }
 .auth-layout form {
   margin-top: 12px;
+}
+.owner-layout {
+  display: block;
+  max-width: 1140px;
+}
+.owner-nav, .owner-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.owner-nav {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px;
+  background: var(--paper);
+}
+.owner-nav button, .owner-subnav button {
+  background: transparent;
+  color: var(--ink);
+}
+.owner-nav button[aria-current], .owner-subnav button[aria-current] {
+  background: #dceaff;
+  color: #143d83;
 }
 .owner-metrics {
   display: grid;
