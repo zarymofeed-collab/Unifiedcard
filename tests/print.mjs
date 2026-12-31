@@ -37,7 +37,7 @@ export async function checkPrint(browser, base) {
         ? user
         : path.endsWith("/user_roles")
           ? [{ role_name: "admin" }]
-          : [];
+          : path.endsWith("/profiles") ? { enabled: true } : [];
     return r.fulfill({ headers, json });
   });
   await p.route("**/api/issue", (r) =>
@@ -47,7 +47,7 @@ export async function checkPrint(browser, base) {
   await p.goto(base + "/admin");
   await p.fill("[name=email]", user.email);
   await p.fill("[name=password]", randomBytes(20).toString("hex"));
-  await p.click("form button");
+  await p.click('form button[type="submit"]');
   await p.getByText("دفعات الكروت", { exact: true }).click();
   await p.fill("[name=version]", randomUUID());
   await p.fill("[name=count]", "3");

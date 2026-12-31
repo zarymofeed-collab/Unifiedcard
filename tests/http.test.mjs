@@ -15,7 +15,7 @@ async function waitForApi(proc, base) {
   throw new Error("Isolated API failed to start");
 }
 
-test("isolated API restart, six Arabic routes, simulated batch PDF and downloads", async () => {
+test("isolated API restart, Arabic routes, owner portal, recovery and print", async () => {
   const base = "http://127.0.0.1:3100";
   for (let i = 0; i < 2; i++) {
     const env = { ...process.env };
@@ -72,12 +72,13 @@ test("isolated API restart, six Arabic routes, simulated batch PDF and downloads
             "pos",
             "customer",
             "register",
+            "login",
           ]) {
             await p.goto(base + "/" + route);
             await p
               .getByText("لم يُربط", { exact: false })
               .waitFor({ timeout: 4000 });
-            assert.equal(await p.locator("form button").isDisabled(), true);
+            assert.equal(await p.locator('form button[type="submit"]').isDisabled(), true);
             assert.equal(
               await p.evaluate(
                 () => document.documentElement.scrollWidth <= innerWidth,
@@ -85,6 +86,7 @@ test("isolated API restart, six Arabic routes, simulated batch PDF and downloads
               true,
             );
           }
+          await p.goto(base + "/register");
           await p.selectOption("[name=province]", "عدن");
           assert.equal(await p.locator("[name=district] option").count(), 8);
           assert.ok(await p.locator("[name=area]").isVisible());
@@ -124,7 +126,7 @@ test("isolated API restart, six Arabic routes, simulated batch PDF and downloads
           await p.goto(base + "/owner");
           await p.getByRole("button", { name: "نسيت كلمة المرور" }).click();
           await p.locator("[name=email]").fill("owner@example.test");
-          await p.locator("form button").click();
+          await p.locator('form button[type="submit"]').click();
           await p.getByText("إذا كان البريد مسجلاً").waitFor();
           await p.goto(base + "/recover?token_hash=invalid-test-token");
           await p.getByText("رابط الاستعادة غير صالح").waitFor();
@@ -133,12 +135,58 @@ test("isolated API restart, six Arabic routes, simulated batch PDF and downloads
           await p.goto(base + "/recover?token_hash=valid-test-token");
           await p.locator("[name=password]").fill("Example-test-only-password");
           await p.locator("[name=password_confirmation]").fill("different-password");
-          await p.locator("form button").click();
+          await p.locator('form button[type="submit"]').click();
           await p.getByText("كلمة المرور وتأكيدها غير متطابقين").waitFor();
           await p.locator("[name=password_confirmation]").fill("Example-test-only-password");
-          await p.locator("form button").click();
+          await p.locator('form button[type="submit"]').click();
           await p.getByText("تم تحديث كلمة المرور").waitFor();
           await p.unrouteAll();
+          const owner = await browser.newPage({ viewport: { width: 390, height: 844 } });
+          try {
+            const authBase = base + "/owner-test";
+            await owner.route("**/api/config", (route) => route.fulfill({
+              json: { url: authBase, key: "mock-publishable-key" },
+            }));
+            await owner.route(authBase + "/**", (route) => {
+              const endpoint = new URL(route.request().url()).pathname;
+              if (endpoint.endsWith("/token")) return route.fulfill({ json: {
+                user: { id: "test-owner" }, access_token: "test-access",
+                refresh_token: "test-refresh", expires_in: 3600,
+              } });
+              if (endpoint.endsWith("/profiles")) return route.fulfill({ json: { enabled: true } });
+              if (endpoint.endsWith("/user_roles")) return route.fulfill({ json: [{ role_name: "owner" }] });
+              if (endpoint.endsWith("/owner_portal")) return route.fulfill({ json: {
+                owner: "مالك تجريبي",
+                networks: [{ id: "test-network", name: "شبكة الاختبار", location: null }],
+                routers: [{
+                  id: "test-router", name: "راوتر الاختبار", version: 7,
+                  network: "شبكة الاختبار", suspended: false, verified_at: null,
+                  last_accounting: null, bytes: "0", accounting_recent: false,
+                }],
+                day: { mb: "10", online: 1 },
+                month: { mb: "200", gross: "40", fee: "8", net: "32" }, wallet: "32",
+              } });
+              return route.fulfill({ status: 404, json: {} });
+            });
+            owner.setDefaultTimeout(8000);
+            await owner.goto(base + "/login");
+            await owner.locator("[name=email]").fill("owner@example.test");
+            await owner.locator("[name=password]").fill("Example-test-only-password");
+            await owner.getByRole("button", { name: "إظهار كلمة المرور" }).click();
+            assert.equal(await owner.locator("[name=password]").getAttribute("type"), "text");
+            await owner.locator('form button[type="submit"]').click();
+            await owner.getByRole("heading", { name: /مالك تجريبي/ }).waitFor();
+            assert.equal(owner.url(), base + "/owner");
+            await owner.reload();
+            await owner.getByRole("heading", { name: /مالك تجريبي/ }).waitFor();
+            await owner.getByRole("button", { name: "إضافة راوتر" }).click();
+            await owner.getByRole("button", { name: "تفاصيل الربط" }).click();
+            await owner.getByRole("heading", { name: "تعليمات الربط" }).waitFor();
+            assert.equal(await owner.locator("[name=network_id]").inputValue(), "test-network");
+            assert.ok(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          } finally {
+            await owner.close();
+          }
           await checkPrint(browser, base);
         } finally {
           await browser.close();

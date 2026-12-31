@@ -42,6 +42,28 @@ if not caught then raise exception 'balance'; end if;
 perform set_config('request.jwt.claim.sub',a::text,true);
 execute 'set local role authenticated';
 if exists(select from wallets where owner_id=b) or exists(select from network_routers where id=rb) or not exists(select from wallets where owner_id=a) then raise exception 'RLS'; end if;
+if jsonb_array_length(owner_portal()->'routers') <> 1
+  or owner_portal()->'routers'->0->>'id' is distinct from ra::text then raise exception 'owner portal router isolation'; end if;
+if (select sum(mb::numeric) from usage_report) is distinct from 100000::numeric
+  then raise exception 'daily report consumption or owner isolation'; end if;
+perform save_network_location(na,'{"latitude":15,"longitude":44,"description":"acceptance","consent":true}');
+if owner_portal()->'networks'->0->'location'->>'description' is distinct from 'acceptance'
+  then raise exception 'location not saved'; end if;
+caught:=false;
+begin
+ perform save_network_location(nb,null);
+exception when insufficient_privilege then caught:=true; end;
+if not caught then raise exception 'cross-owner location access'; end if;
+caught:=false;
+begin
+ perform owner_router_action(rb,'archive');
+exception when insufficient_privilege then caught:=true; end;
+if not caught then raise exception 'cross-owner router access'; end if;
+perform save_network_location(na,null);
+if owner_portal()->'networks'->0->'location' is distinct from 'null'::jsonb
+  then raise exception 'location not removed'; end if;
+perform owner_router_action(ra,'suspend');
+if owner_portal()->'routers'->0->>'suspended' is distinct from 'true' then raise exception 'router not suspended'; end if;
 perform perform_action('withdraw',jsonb_build_object('id',req,'amount',16000));
 execute 'reset role';
 insert into user_roles values(b,'accountant');

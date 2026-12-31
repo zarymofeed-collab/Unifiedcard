@@ -4,10 +4,10 @@
     16px/1.75 Tahoma,
     Arial,
     sans-serif;
-  --bg: #f1f6f8;
-  --ink: #153548;
+  --bg: #eef4fb;
+  --ink: #132744;
   --paper: white;
-  --line: #d8e4ea;
+  --line: #d5e3f5;
 }
 .dark {
   --bg: #101c2a;
@@ -22,7 +22,7 @@ body {
   min-height: 100vh;
 }
 header {
-  background: #102e40;
+  background: #122b51;
   color: white;
   padding: 16px 5%;
   display: flex;
@@ -32,7 +32,7 @@ header {
 header b {
   margin-left: auto;
   font-size: 22px;
-  color: #6cead1;
+  color: #d3e7ff;
 }
 main {
   display: flex;
@@ -86,7 +86,7 @@ select {
 button,
 a {
   padding: 9px 15px;
-  background: #057766;
+  background: #155bd1;
   color: white;
   border-radius: 10px;
   cursor: pointer;
@@ -103,8 +103,8 @@ aside :is(a, button) {
   width: 100%;
 }
 aside :is(.active, :hover) {
-  background: #d7f9ed;
-  color: #075e54;
+  background: #dceaff;
+  color: #143d83;
 }
 .data {
   overflow: auto;
@@ -188,6 +188,105 @@ article img {
 }
 .landing a {
   display: inline-block;
+}
+.brand-banner {
+  background: linear-gradient(125deg, #173976, #155dd2 68%, #237fe3);
+  border: 0;
+  color: #fff;
+  padding: clamp(20px, 4vw, 40px);
+}
+.brand-banner h2 {
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.brand-banner p {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 8px 0;
+}
+.brand-banner summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.brand-banner button {
+  background: white;
+  color: #153f8a;
+}
+.auth-layout {
+  max-width: 1080px;
+  display: block;
+}
+.auth-layout aside {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.auth-layout aside a {
+  width: auto;
+}
+.auth-layout > div {
+  display: flow-root;
+}
+@media (min-width: 830px) {
+  .auth-layout .brand-banner {
+    float: left;
+    width: 36%;
+    margin-inline-start: 20px;
+    min-height: 290px;
+  }
+}
+.auth-layout form {
+  margin-top: 12px;
+}
+.owner-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 14px;
+}
+.owner-metrics > div {
+  background: var(--bg);
+  padding: 14px;
+  border-radius: 10px;
+}
+.owner-metrics strong {
+  display: block;
+  font-size: 22px;
+}
+.router-card h2 {
+  font-weight: 700;
+  font-size: 22px;
+}
+.router-card dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.router-card dt {
+  font-weight: 700;
+}
+.portal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.router-instructions {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.location-panel {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  margin-bottom: 10px;
+}
+.location-panel form {
+  margin: 12px 0 0;
 }
 @media print {
   header,

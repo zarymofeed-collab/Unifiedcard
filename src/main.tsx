@@ -4,11 +4,13 @@ import { useState, useEffect } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import QR from "qrcode";
 import regions from "./regions.json";
+import { OwnerLocation, OwnerOverview, OwnerRouters, type OwnerSnapshot } from "./owner-portal";
 import "./style.css";
 const path = location.pathname.replace(/^\/+|\/+$/g, "") || "customer";
 const areas: Record<string, string[]> = regions;
 const routes: Record<string, string> = {
   customer: "بوابة العميل",
+  login: "تسجيل الدخول",
   register: "تسجيل شبكة",
   owner: "صاحب الشبكة",
   pos: "نقطة البيع",
@@ -16,6 +18,7 @@ const routes: Record<string, string> = {
 };
 const tables: Record<string, string> = {
   summary: "نظرة عامة",
+  usage_report: "تقارير الاستهلاك اليومية",
   inventory: "مخزون الكروت",
   profiles: "الحسابات",
   networks: "الشبكات",
@@ -42,6 +45,8 @@ const tables: Record<string, string> = {
 };
 const fields: Record<string, string> = {
   mb: "الاستهلاك بالميجا",
+  gb: "الاستهلاك بالجيجا",
+  day: "اليوم",
   online: "جلسات نشطة حديثًا",
   sales: "قيمة المبيعات",
   tail: "آخر أربع خانات",
@@ -162,6 +167,16 @@ function input(name: string) {
     </label>
   );
 }
+
+function PasswordField({ name, visible }: { name: string; visible: boolean }) {
+  return (
+    <label>
+      {fields[name]}
+      <input name={name} type={visible ? "text" : "password"} required
+        autoComplete={path === "register" || path === "recover" ? "new-password" : "current-password"} />
+    </label>
+  );
+}
 function Print({ codes }: { codes: string[] }) {
   const [images, set] = useState<string[]>([]),
     [cols, columns] = useState(3);
@@ -234,8 +249,13 @@ function App() {
     [sort, order] = useState(""),
     [rev, refresh] = useState(0);
   const [span, period] = useState("day");
+  const [ownerSnapshot, setOwnerSnapshot] = useState<OwnerSnapshot>();
   const [resetRequested, setResetRequested] = useState(false);
   const [recoveryVerified, setRecoveryVerified] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [remember, setRemember] = useState(() => localStorage.getItem("unifiedcard-remember") === "yes");
+  const [destination, setDestination] = useState("owner");
+  const [authConfig, setAuthConfig] = useState<{ url: string; key: string }>();
   const admin = roles.some((x) => ["admin", "super_admin"].includes(x)),
     pay = roles.some((x) => ["accountant", "super_admin"].includes(x));
   const dashboard =
@@ -245,8 +265,13 @@ function App() {
       const r = await fetch(apiOrigin + "/api/config");
       const cfg = await r.json();
       if (!r.ok) return message(cfg.error);
+      setAuthConfig(cfg);
       db = createClient(cfg.url, cfg.key, {
-        auth: { persistSession: false, detectSessionInUrl: path !== "recover" },
+        auth: {
+          persistSession: path !== "recover" && (localStorage.getItem("unifiedcard-remember") === "yes" || sessionStorage.getItem("unifiedcard-session") === "yes"),
+          storage: localStorage.getItem("unifiedcard-remember") === "yes" ? localStorage : sessionStorage,
+          detectSessionInUrl: path !== "recover",
+        },
       });
       if (path === "recover") {
         const tokenHash = new URLSearchParams(location.search).get("token_hash");
@@ -258,6 +283,10 @@ function App() {
       }
       setReady(true);
       message("");
+      if (["owner", "pos", "admin"].includes(path)) {
+        const { data } = await db.auth.getSession();
+        if (data.session) await loadRoles(path, data.session.user.id);
+      }
     })().catch(() => message("تعذر الاتصال بالخدمة"));
   }, []);
   useEffect(() => {
@@ -266,6 +295,12 @@ function App() {
     list([]);
     wait(true);
     (async () => {
+      if (path === "owner" && ["summary", "network_routers"].includes(tab)) {
+        const { data, error } = await db.rpc("owner_portal");
+        if (error) throw error;
+        if (active) setOwnerSnapshot(data);
+        return [];
+      }
       if (tab === "health") return [await api("health", {})];
       if (tab === "summary") {
         const { data, error } = await db.rpc("summary_report", { span });
@@ -277,6 +312,7 @@ function App() {
           ? db.rpc("card_inventory")
           : db.from(tab).select("*");
       if (sort) request = request.order(sort, { ascending: false });
+      else if (tab === "usage_report") request = request.order("day", { ascending: false });
       const { data, error } = await request.range(page * 20, page * 20 + 19);
       if (error) throw error;
       return data;
@@ -294,6 +330,21 @@ function App() {
       active = false;
     };
   }, [tab, dashboard, page, sort, rev, span]);
+  async function loadRoles(portal: string, userId: string) {
+    const [{ data, error }, profile] = await Promise.all([
+      db.from("user_roles").select("role_name").eq("user_id", userId),
+      db.from("profiles").select("enabled").eq("id", userId).single(),
+    ]);
+    if (error || profile.error || !profile.data.enabled) throw Error("Account unavailable");
+    const rs = data?.map((row) => row.role_name) || [];
+    const eligible = portal === "admin" ? ["admin", "super_admin", "accountant", "support"]
+      : portal === "pos" ? ["pos", "distributor"] : ["owner"];
+    if (!rs.some((role) => eligible.includes(role))) throw Error("Insufficient role");
+    if (portal === "admin" && !rs.some((role) => role === "admin" || role === "super_admin")) {
+      open(rs.includes("accountant") ? "withdrawal_requests" : "support_tickets");
+    }
+    setRoles(rs);
+  }
   async function run(op: string, d: Record<string, any>) {
     wait(true);
     message("");
@@ -317,39 +368,27 @@ function App() {
         return message("تم تحديث كلمة المرور. سجّل الدخول بكلمة المرور الجديدة");
       }
       if (op === "login") {
-        const { error } = await db.auth.signInWithPassword({
+        if (!authConfig) return;
+        const portal = path === "login" ? destination : path;
+        await db.auth.signOut({ scope: "local" });
+        await db.auth.stopAutoRefresh();
+        localStorage.setItem("unifiedcard-remember", remember ? "yes" : "no");
+        sessionStorage.setItem("unifiedcard-session", "yes");
+        db = createClient(authConfig.url, authConfig.key, {
+          auth: { persistSession: true, storage: remember ? localStorage : sessionStorage, detectSessionInUrl: false },
+        });
+        const { data, error } = await db.auth.signInWithPassword({
           email: d.email,
           password: d.password,
         });
         if (error) throw error;
-        const { data } = await db
-          .from("user_roles")
-          .select("role_name")
-          .eq("user_id", (await db.auth.getUser()).data.user!.id);
-        const rs = data?.map((x) => x.role_name) || [];
-        if (
-          !rs.some((x) =>
-            (path === "admin"
-              ? ["admin", "super_admin", "accountant", "support"]
-              : path === "pos"
-                ? ["pos", "distributor"]
-                : ["owner"]
-            ).includes(x),
-          )
-        ) {
-          await db.auth.signOut();
-          throw Error();
+        try {
+          await loadRoles(portal, data.user.id);
+        } catch (error) {
+          await db.auth.signOut({ scope: "local" });
+          throw error;
         }
-        if (
-          path === "admin" &&
-          !rs.some((x) => ["admin", "super_admin"].includes(x))
-        )
-          open(
-            rs.includes("accountant")
-              ? "withdrawal_requests"
-              : "support_tickets",
-          );
-        setRoles(rs);
+        if (path === "login") location.assign("/" + portal);
         return;
       }
       if (op === "register") {
@@ -382,7 +421,13 @@ function App() {
         );
       }
       if (op === "plan" && !d.id) delete d.id;
-      if (op === "manage_catalog") {
+      if (op === "router_state") {
+        const { error } = await db.rpc("owner_router_action", d);
+        if (error) throw error;
+      } else if (op === "network_location") {
+        const { error } = await db.rpc("save_network_location", d);
+        if (error) throw error;
+      } else if (op === "manage_catalog") {
         const { error } = await db.rpc("manage_catalog", d);
         if (error) throw error;
       } else if (op === "change") {
@@ -416,6 +461,7 @@ function App() {
             "branches",
             "network_routers",
             "radacct",
+            "usage_report",
             "usage_ledger",
             "wallets",
             "wallet_transactions",
@@ -467,7 +513,7 @@ function App() {
           </button>
         )}
       </header>
-      <main>
+      <main className={["register", "login", "recover"].includes(path) ? "auth-layout" : undefined}>
         <aside>
           {dashboard
             ? allowed.map((t) => (
@@ -482,7 +528,7 @@ function App() {
                     message("");
                   }}
                 >
-                  {tables[t]}
+                  {path === "owner" && t === "summary" ? "حسابي" : tables[t]}
                 </button>
               ))
             : Object.entries(routes).map(([k, v]) => (
@@ -496,6 +542,12 @@ function App() {
               ))}
         </aside>
         <div className="min-w-0 flex-1">
+          {path === "register" && <section className="brand-banner">
+            <h2>شبكتك ضمن الكرت الموحد</h2>
+            <p>استقبل حاملي الكرت الموحد في شبكتك، وتابع الجلسات والاستهلاك من لوحة المالك.</p>
+            <details><summary>كيف يُحسب الاستهلاك؟</summary><p>تسجل الجلسات بايتات الاستخدام. الميجابايت المحاسبية تساوي مليون بايت.</p></details>
+            <details><summary>كيف أتابع مستحقاتي؟</summary><p>تعرض المحفظة صافي المستحقات بعد العمولة، ويمكنك إرسال طلب صرف من لوحة المالك.</p></details>
+          </section>}
           <h1>{dashboard ? tables[tab] : path === "recover" || resetRequested ? "استعادة كلمة المرور" : routes[path]}</h1>
           {msg && <p role="status">{msg}</p>}
           {busy && <progress />}
@@ -516,7 +568,28 @@ function App() {
                   run(op, Object.fromEntries(new FormData(e.currentTarget)));
               }}
             >
-              {names.map(input)}
+              {names.map((name) => path === "owner" && name === "network_id" && ownerSnapshot
+                ? <label key={name}>الشبكة<select name={name} required>
+                  {ownerSnapshot.networks.map((network) => <option key={network.id} value={network.id}>{network.name}</option>)}
+                </select></label>
+                : ["password", "password_confirmation"].includes(name)
+                ? <PasswordField key={name} name={name} visible={passwordVisible} />
+                : input(name))}
+              {names.includes("password") && <button type="button" aria-pressed={passwordVisible}
+                onClick={() => setPasswordVisible(!passwordVisible)}>
+                {passwordVisible ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+              </button>}
+              {op === "login" && <label>
+                <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+                تذكر تسجيل الدخول على هذا الجهاز
+              </label>}
+              {op === "login" && path === "login" && <label>البوابة
+                <select value={destination} onChange={(event) => setDestination(event.target.value)}>
+                  <option value="owner">صاحب الشبكة</option>
+                  <option value="pos">نقطة البيع</option>
+                  <option value="admin">الإدارة</option>
+                </select>
+              </label>}
               {op === "register" && (
                 <>
                   <label>
@@ -571,7 +644,7 @@ function App() {
                   </select>
                 </>
               )}
-              <button disabled={!ready || busy}>
+              <button type="submit" disabled={!ready || busy}>
                 {(
                   {
                     login: "دخول",
@@ -585,12 +658,25 @@ function App() {
                   } as Record<string, string>
                 )[op] || "إضافة"}
               </button>
+              {op === "register" && <a href="/login">لدي حساب</a>}
+              {op === "login" && <a href="/register">إنشاء حساب جديد</a>}
             </form>
           )}
           {tab === "card_batches" && codes.length > 0 && (
             <Print codes={codes} />
           )}
-          {dashboard && tab === "summary" && (
+          {dashboard && path === "owner" && tab === "summary" && ownerSnapshot &&
+            <>
+              <OwnerOverview data={ownerSnapshot} openRouters={() => open("network_routers")} />
+              {ownerSnapshot.networks.map((network) =>
+                <OwnerLocation key={network.id + JSON.stringify(network.location)} network={network} busy={busy}
+                  save={(target, location) => run("network_location", { target, location })} />)}
+            </>}
+          {dashboard && path === "owner" && tab === "network_routers" && ownerSnapshot &&
+            <OwnerRouters data={ownerSnapshot} busy={busy} refresh={() => refresh((value) => value + 1)}
+              rename={(target, name) => run("manage_catalog", { action: "router_name", target, details: { name } })}
+              change={(target, operation) => run("router_state", { target, operation })} />}
+          {dashboard && tab === "summary" && path !== "owner" && (
             <>
               <select value={span} onChange={(e) => period(e.target.value)}>
                 <option value="day">اليوم</option>
@@ -612,8 +698,18 @@ function App() {
               </div>
             </>
           )}
-          {dashboard && tab !== "summary" && (
+          {dashboard && tab !== "summary" && !(path === "owner" && tab === "network_routers") && (
             <section className="data">
+              {tab === "usage_report" && rows.length > 0 && <button type="button" onClick={() => {
+                const csv = ["اليوم,ميجابايت,جيجابايت,الإجمالي,العمولة,الصافي",
+                  ...rows.map((row) => [row.day, row.mb, row.gb, row.gross, row.fee, row.net].join(","))].join("\r\n");
+                const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+                const download = document.createElement("a");
+                download.href = url;
+                download.download = "unifiedcard-usage.csv";
+                download.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}>تصدير الصفحة الحالية</button>}
               <input
                 placeholder="بحث في الصفحة"
                 value={q}
@@ -788,7 +884,7 @@ function Home() {
           <nav aria-label="خدمات الكرت الموحد" className="landing-links">
             <a href="/customer">تحقق من رصيد كرتك</a>
             <a href="/register">سجّل شبكتك</a>
-            <a href="/owner">تسجيل الدخول</a>
+            <a href="/login">تسجيل الدخول</a>
           </nav>
         </section>
         <div className="landing-details">

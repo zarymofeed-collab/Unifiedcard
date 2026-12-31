@@ -10,3 +10,5 @@
 /customer/ / 200
 /recover / 200
 /recover/ / 200
+/login / 200
+/login/ / 200
