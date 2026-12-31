@@ -1,0 +1,15 @@
+exec uc_access {
+ wait = yes
+ program = "/usr/bin/python3 /opt/unifiedcard/radius/request.py Access"
+ input_pairs = request
+ output_pairs = reply
+ shell_escape = no
+ timeout = 5
+}
+exec uc_account {
+ wait = yes
+ program = "/usr/bin/python3 /opt/unifiedcard/radius/request.py Accounting"
+ input_pairs = request
+ shell_escape = no
+ timeout = 5
+}

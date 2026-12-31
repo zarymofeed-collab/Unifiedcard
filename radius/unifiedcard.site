@@ -1,0 +1,34 @@
+server unifiedcard {
+ listen {
+  type = auth
+  ipaddr = 10.89.0.1
+  port = 1812
+ }
+ listen {
+  type = acct
+  ipaddr = 10.89.0.1
+  port = 1813
+ }
+ authorize {
+  if (!&User-Password || !&Calling-Station-Id) {
+   reject
+  }
+  update request {
+   UC-Source := "%{Packet-Src-IP-Address}"
+  }
+  update control {
+   Auth-Type := uc_access
+  }
+ }
+ authenticate {
+  Auth-Type uc_access {
+   uc_access
+  }
+ }
+ accounting {
+  update request {
+   UC-Source := "%{Packet-Src-IP-Address}"
+  }
+  uc_account
+ }
+}

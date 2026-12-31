@@ -1,0 +1,14 @@
+table inet unifiedcard {
+ chain input {
+  type filter hook input priority -10; policy accept;
+  iifname { "wg-uc", "uc-ppp*" } ip saddr 10.89.0.0/16 ip daddr 10.89.0.1 udp dport { 1812, 1813 } accept
+  iifname { "wg-uc", "uc-ppp*" } drop
+  udp dport { 1812, 1813, 3799 } drop
+  iifname != "lo" tcp dport { 3100, 6379 } drop
+ }
+ chain forward {
+  type filter hook forward priority -10; policy accept;
+  iifname { "wg-uc", "uc-ppp*" } drop
+  oifname { "wg-uc", "uc-ppp*" } drop
+ }
+}

@@ -8,8 +8,9 @@ User=unifiedcard
 Group=unifiedcard
 WorkingDirectory=/opt/unifiedcard
 EnvironmentFile=/etc/unifiedcard/server.env
+EnvironmentFile=/etc/unifiedcard/card.env
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/node /opt/unifiedcard/api.mjs
+ExecStart=/usr/bin/env node /opt/unifiedcard/api.mjs
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

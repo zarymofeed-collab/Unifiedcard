@@ -1,25 +1,170 @@
-@import 'tailwindcss';
-:root{font:16px/1.75 Tahoma,Arial,sans-serif;--bg:#f1f6f8;--ink:#153548;--paper:white;--line:#d8e4ea}
-.dark{--bg:#101c2a;--ink:#ecf5fb;--paper:#192c41;--line:#335065;color-scheme:dark}
-body{background:var(--bg);color:var(--ink);min-height:100vh}
-header{background:#102e40;color:white;padding:16px 5%;display:flex;gap:12px;align-items:center}
-header b{margin-left:auto;font-size:22px;color:#6cead1}
-main{display:flex;max-width:1320px;margin:auto;gap:30px;padding:4%}
-aside,form,section{background:var(--paper);border:1px solid var(--line);padding:24px;border-radius:18px;margin-bottom:20px}
-aside{width:218px;align-self:flex-start;padding:12px}
-h1{font-size:28px;font-weight:700;margin-bottom:24px}
-p{padding:14px;border-inline-start:4px solid #12ba9e;background:var(--paper);margin-bottom:20px}
-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px;max-width:780px;align-items:end}
-input:not([type=checkbox]),select{background:var(--bg);padding:10px;width:100%;border:1px solid var(--line);border-radius:9px;display:block;margin-top:6px}
-button,a{padding:9px 15px;background:#057766;color:white;border-radius:10px;cursor:pointer}
-button:disabled{opacity:.5;cursor:default}
-aside :is(a,button){text-align:right;display:block;background:transparent;color:inherit;width:100%}
-aside :is(.active,:hover){background:#d7f9ed;color:#075e54}
-.data{overflow:auto}
-table{width:100%;margin:18px 0;white-space:nowrap;text-align:right}
-th,td{padding:12px;border-bottom:1px solid var(--line)}
-th{cursor:pointer;background:var(--bg)}
-article{text-align:center;break-inside:avoid;padding:8px;border:1px dashed #789;overflow-wrap:anywhere}
-article img{margin:auto}
-@media(max-width:720px){main{display:block}aside{width:100%;display:flex;overflow:auto;white-space:nowrap}header b{font-size:16px}}
-@media print{header,aside,form,.controls,.data,h1,p{display:none}body,section,main{background:white;color:black;padding:0;border:none;display:block}}
+@import "tailwindcss";
+:root {
+  font:
+    16px/1.75 Tahoma,
+    Arial,
+    sans-serif;
+  --bg: #f1f6f8;
+  --ink: #153548;
+  --paper: white;
+  --line: #d8e4ea;
+}
+.dark {
+  --bg: #101c2a;
+  --ink: #ecf5fb;
+  --paper: #192c41;
+  --line: #335065;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+}
+header {
+  background: #102e40;
+  color: white;
+  padding: 16px 5%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+header b {
+  margin-left: auto;
+  font-size: 22px;
+  color: #6cead1;
+}
+main {
+  display: flex;
+  max-width: 1320px;
+  margin: auto;
+  gap: 30px;
+  padding: 4%;
+}
+aside,
+form,
+section {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 24px;
+  border-radius: 18px;
+  margin-bottom: 20px;
+}
+aside {
+  width: 218px;
+  align-self: flex-start;
+  padding: 12px;
+}
+h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 24px;
+}
+p {
+  padding: 14px;
+  border-inline-start: 4px solid #12ba9e;
+  background: var(--paper);
+  margin-bottom: 20px;
+}
+form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 18px;
+  max-width: 780px;
+  align-items: end;
+}
+input:not([type="checkbox"]),
+select {
+  background: var(--bg);
+  padding: 10px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  display: block;
+  margin-top: 6px;
+}
+button,
+a {
+  padding: 9px 15px;
+  background: #057766;
+  color: white;
+  border-radius: 10px;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+aside :is(a, button) {
+  text-align: right;
+  display: block;
+  background: transparent;
+  color: inherit;
+  width: 100%;
+}
+aside :is(.active, :hover) {
+  background: #d7f9ed;
+  color: #075e54;
+}
+.data {
+  overflow: auto;
+}
+table {
+  width: 100%;
+  margin: 18px 0;
+  white-space: nowrap;
+  text-align: right;
+}
+th,
+td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  cursor: pointer;
+  background: var(--bg);
+}
+article {
+  text-align: center;
+  break-inside: avoid;
+  padding: 8px;
+  border: 1px dashed #789;
+  overflow-wrap: anywhere;
+}
+article img {
+  margin: auto;
+}
+@media (max-width: 720px) {
+  main {
+    display: block;
+  }
+  aside {
+    width: 100%;
+    display: flex;
+    overflow: auto;
+    white-space: nowrap;
+  }
+  header b {
+    font-size: 16px;
+  }
+}
+@media print {
+  header,
+  aside,
+  form,
+  .controls,
+  .data,
+  h1,
+  p {
+    display: none;
+  }
+  body,
+  section,
+  main {
+    background: white;
+    color: black;
+    padding: 0;
+    border: none;
+    display: block;
+  }
+}
