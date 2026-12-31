@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {parse} from 'pgsql-parser'
+import {parse,loadModule} from 'plpgsql-parser'
+import {execFileSync} from 'node:child_process'
+await loadModule()
 import {issue,digest,reconcile} from '../domain.mjs'
 import {randomBytes} from 'node:crypto'
 import QR from 'qrcode'
@@ -35,5 +37,10 @@ test('22 governorates and 333 districts',()=>{
 })
 for(const name of readdirSync('supabase/migrations'))test('parse '+name,async()=>{
  const sql=readFileSync('supabase/migrations/'+name,'utf8')
- assert.ok((await parse(sql)).stmts.length>2)
+ assert.deepEqual((await parse(sql)).errors,[])
+})
+test('empty-project migration and acceptance syntax',async()=>{
+ const sql=execFileSync('python3',['ops/supabase.py','render'],{encoding:'utf8'})
+ assert.deepEqual((await parse(sql)).errors,[])
+ assert.deepEqual((await parse(readFileSync('tests/acceptance.sql','utf8'))).errors,[])
 })

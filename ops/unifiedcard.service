@@ -1,0 +1,24 @@
+[Unit]
+Description=Unifiedcard API
+After=network-online.target redis-server.service
+Wants=network-online.target redis-server.service
+
+[Service]
+User=unifiedcard
+Group=unifiedcard
+WorkingDirectory=/opt/unifiedcard
+EnvironmentFile=/etc/unifiedcard/server.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/unifiedcard/api.mjs
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+RuntimeDirectory=unifiedcard
+RuntimeDirectoryMode=0750
+
+[Install]
+WantedBy=multi-user.target

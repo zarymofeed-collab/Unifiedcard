@@ -8,8 +8,8 @@ const path=location.pathname.slice(1)||'customer'
 const areas:Record<string,string[]>=regions
 const routes:Record<string,string>={customer:'بوابة العميل',register:'تسجيل شبكة',owner:'صاحب الشبكة',pos:'نقطة البيع',admin:'الإدارة'}
 const tables:Record<string,string>={
- profiles:'الحسابات',networks:'الشبكات',branches:'الفروع',network_routers:'الراوترات',plans:'الباقات',plan_versions:'أسعار وإصدارات',card_batches:'دفعات الكروت',radacct:'الجلسات',radpostauth:'المصادقة',usage_ledger:'المستحقات',wallets:'المحافظ',wallet_transactions:'كشف الحساب',withdrawal_requests:'طلبات الصرف',invoices:'الفواتير',settlements:'التسويات',sales_points:'نقاط البيع',sales_transactions:'المبيعات',support_tickets:'الدعم',notifications:'الإشعارات',user_roles:'الأدوار',audit_logs:'سجل العمليات',health:'حالة الخادم'}
-const fields:Record<string,string>={name:'الاسم',full_name:'الاسم الكامل',phone:'الهاتف',email:'البريد الإلكتروني',password:'كلمة المرور',network:'اسم الشبكة',network_id:'معرّف الشبكة',version:'الإصدار',amount:'المبلغ بالريال',price:'السعر',rate:'سعر الميجا',quota:'الحجم بالبايت',seconds:'مدة الاستخدام بالثواني',validity:'الصلاحية بالثواني',bps:'العمولة من ١٠٠٠٠',upload:'الرفع',download:'التنزيل',devices:'الأجهزة',concurrent:'الجلسات المتزامنة',body:'الرسالة',user_id:'معرّف المستخدم',count:'العدد',length:'طول الرقم',point:'معرّف نقطة البيع',code:'رقم الكرت',id:'المعرّف',owner_id:'المالك',available:'المتاح',held:'قيد المراجعة',paid:'المصروف',created_at:'التاريخ',gross:'الإجمالي',net:'الصافي',fee:'العمولة',enabled:'مفعّل',state:'الحالة',address:'العنوان',province:'المحافظة',district:'المديرية',plan_id:'معرّف الباقة'}
+ summary:'نظرة عامة',inventory:'مخزون الكروت',profiles:'الحسابات',networks:'الشبكات',branches:'الفروع',network_routers:'الراوترات',plans:'الباقات',plan_versions:'أسعار وإصدارات',card_batches:'دفعات الكروت',radacct:'الجلسات',radpostauth:'المصادقة',usage_ledger:'المستحقات',wallets:'المحافظ',wallet_transactions:'كشف الحساب',withdrawal_requests:'طلبات الصرف',invoices:'الفواتير',settlements:'التسويات',sales_points:'نقاط البيع',sales_transactions:'المبيعات',support_tickets:'الدعم',notifications:'الإشعارات',user_roles:'الأدوار',audit_logs:'سجل العمليات',health:'حالة الخادم'}
+const fields:Record<string,string>={mb:'الاستهلاك بالميجا',online:'جلسات نشطة حديثًا',sales:'قيمة المبيعات',tail:'آخر أربع خانات',sold:'مباع',used_bytes:'المستهلك بالبايت',expires_at:'انتهاء الصلاحية',first_at:'أول دخول',last_at:'آخر دخول',name:'الاسم',full_name:'الاسم الكامل',phone:'الهاتف',email:'البريد الإلكتروني',password:'كلمة المرور',network:'اسم الشبكة',network_id:'معرّف الشبكة',version:'الإصدار',amount:'المبلغ بالريال',price:'السعر',rate:'سعر الميجا',quota:'الحجم بالبايت',seconds:'مدة الاستخدام بالثواني',validity:'الصلاحية بالثواني',bps:'العمولة من ١٠٠٠٠',upload:'الرفع',download:'التنزيل',devices:'الأجهزة',concurrent:'الجلسات المتزامنة',body:'الرسالة',user_id:'معرّف المستخدم',count:'العدد',length:'طول الرقم',point:'معرّف نقطة البيع',code:'رقم الكرت',id:'المعرّف',owner_id:'المالك',available:'المتاح',held:'قيد المراجعة',paid:'المصروف',created_at:'التاريخ',gross:'الإجمالي',net:'الصافي',fee:'العمولة',enabled:'مفعّل',state:'الحالة',address:'العنوان',province:'المحافظة',district:'المديرية',plan_id:'معرّف الباقة'}
 const forms:Record<string,string[]>={networks:['network','name'],branches:['branch','network_id','name'],network_routers:['router','network_id','name'],plans:['plan','name','price','rate','quota','upload','download','seconds','validity','bps','devices','concurrent'],withdrawal_requests:['withdraw','amount'],support_tickets:['ticket','body'],sales_points:['point','user_id','name','bps'],card_batches:['issue','version','point','count','length'],sales_transactions:['sell','code']}
 let db:SupabaseClient
 async function api(op:string,d:object){
@@ -34,7 +34,8 @@ function Print({codes}:{codes:string[]}){
  <div className="grid" style={{gridTemplateColumns:'repeat('+cols+',1fr)'}}>{codes.map((x,i)=><article key={x}>◈ Unifiedcard<img src={images[i]}/><b>{x}</b></article>)}</div></section>
 }
 function App(){
- const [ready,setReady]=useState(false),[msg,message]=useState('جارٍ الاتصال…'),[busy,wait]=useState(false),[roles,setRoles]=useState<string[]>([]),[province,choose]=useState(Object.keys(areas)[0]),[tab,open]=useState(path==='pos'?'sales_transactions':path==='admin'?'profiles':'networks'),[rows,list]=useState<any[]>([]),[codes,print]=useState<string[]>([]),[q,search]=useState(''),[page,go]=useState(0),[sort,order]=useState(''),[rev,refresh]=useState(0)
+ const [ready,setReady]=useState(false),[msg,message]=useState('جارٍ الاتصال…'),[busy,wait]=useState(false),[roles,setRoles]=useState<string[]>([]),[province,choose]=useState(Object.keys(areas)[0]),[tab,open]=useState(path==='pos'?'sales_transactions':'summary'),[rows,list]=useState<any[]>([]),[codes,print]=useState<string[]>([]),[q,search]=useState(''),[page,go]=useState(0),[sort,order]=useState(''),[rev,refresh]=useState(0)
+ const [span,period]=useState('day')
  const admin=roles.some(x=>['admin','super_admin'].includes(x)),pay=roles.some(x=>['accountant','super_admin'].includes(x))
  const dashboard=ready&&roles.length>0&&['owner','admin','pos'].includes(path)
  useEffect(()=>{(async()=>{
@@ -48,14 +49,19 @@ function App(){
  list([]);wait(true)
  ;(async()=>{
  if(tab==='health')return [(await api('health',{}))]
- let request=db.from(tab).select('*')
+ if(tab==='summary'){
+ const {data,error}=await db.rpc('summary_report',{span})
+ if(error)throw error
+ return [data]
+ }
+ let request=tab==='inventory'?db.rpc('card_inventory'):db.from(tab).select('*')
  if(sort)request=request.order(sort,{ascending:false})
  const {data,error}=await request.range(page*20,page*20+19)
  if(error)throw error
  return data
  })().then(d=>{if(active)list(d)}).catch(()=>{if(active)message('تعذّر تحميل البيانات')}).finally(()=>{if(active)wait(false)})
  return ()=>{active=false}
- },[tab,dashboard,page,sort,rev])
+ },[tab,dashboard,page,sort,rev,span])
  async function run(op:string,d:Record<string,any>){
  wait(true);message('')
  try{
@@ -78,7 +84,10 @@ function App(){
  const {data}=await api(op,d)
  return message('المستهلك بالبايت '+data.used+' • المتبقي '+(data.remaining??'غير محدود')+' • الصلاحية '+(data.expiry??'تبدأ عند الدخول')+' • الشبكات '+(data.networks||[]).join('، '))
  }
- if(op==='issue'){print((await api(op,{...d,count:+d.count,length:+d.length})).codes)}
+ if(op==='change'){
+ const {error}=await db.rpc('change_card',d)
+ if(error)throw error
+ }else if(op==='issue'){print((await api(op,{...d,count:+d.count,length:+d.length})).codes)}
  else if(op==='sell')await api(op,d)
  else{
  if(op==='withdraw')d.id=crypto.randomUUID()
@@ -88,7 +97,7 @@ function App(){
  message('تمت العملية بنجاح');refresh(x=>x+1)
  }catch{message('تعذرت العملية. تحقق من البيانات والصلاحيات والاتصال.')}finally{wait(false)}
  }
- const allowed=path==='pos'?['sales_transactions','sales_points']:path==='owner'?['networks','branches','network_routers','radacct','usage_ledger','wallets','wallet_transactions','withdrawal_requests','invoices','settlements','notifications','support_tickets','profiles']:admin?Object.keys(tables):pay?['withdrawal_requests']:['support_tickets']
+ const allowed=path==='pos'?['sales_transactions','sales_points','inventory']:path==='owner'?['summary','networks','branches','network_routers','radacct','usage_ledger','wallets','wallet_transactions','withdrawal_requests','invoices','settlements','notifications','support_tickets','profiles']:admin?Object.keys(tables):pay?['withdrawal_requests']:['support_tickets']
  const [op,...names]=dashboard?(forms[tab]||[]):path==='register'?['register','full_name','network','phone','email','password']:path==='customer'?['lookup','code']:['login','email','password']
  const show=!dashboard||op&&(path==='owner'&&['network','router','branch','ticket','withdraw'].includes(op)||admin&&['issue','plan','point'].includes(op)||path==='pos'&&op==='sell')
  return <><header><b dir="ltr">◈ Unifiedcard</b><button onClick={()=>document.body.classList.toggle('dark')}>☾ / ☀</button>{dashboard&&<button onClick={async()=>{await db.auth.signOut();location.reload()}}>خروج</button>}</header>
@@ -102,8 +111,12 @@ function App(){
  {op==='plan'&&<><select name="direction"><option value="both">رفع وتنزيل</option><option value="up">رفع</option><option value="down">تنزيل</option></select><select name="first_login"><option value="true">أول اتصال</option><option value="false">عند الإصدار</option></select></>}
  <button disabled={!ready||busy}>{({login:'دخول',register:'تسجيل',lookup:'استعلام',issue:'إصدار الكروت',sell:'تسجيل البيع',withdraw:'طلب صرف'} as Record<string,string>)[op]||'إضافة'}</button></form>}
  {tab==='card_batches'&&codes.length>0&&<Print codes={codes}/>}
- {dashboard&&<section className="data"><input placeholder="بحث في الصفحة" value={q} onChange={e=>search(e.target.value)}/>
- <table><thead><tr>{Object.keys(rows[0]||{}).map(k=><th key={k} onClick={()=>order(k)}>{fields[k]||k}</th>)}</tr></thead><tbody>{rows.filter(r=>JSON.stringify(r).includes(q)).map((r,i)=><tr key={i}>{Object.entries(r).map(([k,v])=><td key={k}>{v===true?'نعم':v===false?'لا':String(v??'—')}</td>)}<td>{pay&&tab==='withdrawal_requests'&&r.state==='pending'&&['paid','rejected'].map(a=><button disabled={busy} key={a} onClick={()=>confirm('تأكيد القرار؟')&&run(a,{id:r.id})}>{a==='paid'?'تأكيد الصرف':'رفض'}</button>)}{admin&&tab==='networks'&&<button disabled={busy} onClick={()=>run('activate',{id:r.id})}>تغيير التفعيل</button>}</td></tr>)}</tbody></table>
+ {dashboard&&tab==='summary'&&<><select value={span} onChange={e=>period(e.target.value)}><option value="day">اليوم</option><option value="week">هذا الأسبوع</option><option value="month">هذا الشهر</option><option value="year">هذا العام</option></select><div className="grid gap-3 my-5 grid-cols-2 lg:grid-cols-3">{Object.entries(rows[0]||{}).filter(([,v])=>v!==null).map(([k,v])=><section key={k}>{fields[k]}<div dir="ltr" className="text-2xl font-bold break-all">{String(v)}</div></section>)}</div></>}
+ {dashboard&&tab!=='summary'&&<section className="data"><input placeholder="بحث في الصفحة" value={q} onChange={e=>search(e.target.value)}/>
+ <table><thead><tr>{Object.keys(rows[0]||{}).map(k=><th key={k} onClick={()=>order(k)}>{fields[k]||k}</th>)}</tr></thead><tbody>{rows.filter(r=>JSON.stringify(r).includes(q)).map((r,i)=><tr key={i}>{Object.entries(r).map(([k,v])=><td key={k}>{v===true?'نعم':v===false?'لا':String(v??'—')}</td>)}<td>{admin&&tab==='inventory'&&Object.entries({toggle:'تغيير التفعيل',reset:'تصفير',archive:'أرشفة',bonus:'إضافة بايت',extend:'تمديد بالثواني'}).map(([operation,title])=><button key={operation} disabled={busy} onClick={()=>{
+ const quantity=['bonus','extend'].includes(operation)?prompt(title):'0'
+ if(quantity&&confirm(title+'؟'))run('change',{target:r.id,operation,quantity})
+ }}>{title}</button>)}{pay&&tab==='withdrawal_requests'&&r.state==='pending'&&['paid','rejected'].map(a=><button disabled={busy} key={a} onClick={()=>confirm('تأكيد القرار؟')&&run(a,{id:r.id})}>{a==='paid'?'تأكيد الصرف':'رفض'}</button>)}{admin&&tab==='networks'&&<button disabled={busy} onClick={()=>run('activate',{id:r.id})}>تغيير التفعيل</button>}</td></tr>)}</tbody></table>
  {!busy&&!rows.length&&<p>لا توجد سجلات</p>}<button disabled={!page||busy} onClick={()=>go(page-1)}>السابق</button> {page+1} <button disabled={rows.length<20||busy} onClick={()=>go(page+1)}>التالي</button></section>}</div></main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

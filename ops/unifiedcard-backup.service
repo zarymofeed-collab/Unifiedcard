@@ -1,0 +1,6 @@
+[Unit]
+Description=Unifiedcard application schema backup
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/unifiedcard/ops/backup.sh
+UMask=0077
