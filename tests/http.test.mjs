@@ -21,6 +21,28 @@ test("isolated API restart, five Arabic routes, simulated batch PDF and download
         503,
       );
       if (i === 0) {
+        const origin = "https://unifiedcard.pages.dev";
+        const preflight = await fetch(base + "/api/lookup", {
+          method: "OPTIONS",
+          headers: { Origin: origin, "Access-Control-Request-Method": "POST" },
+        });
+        assert.equal(preflight.status, 204);
+        assert.equal(
+          preflight.headers.get("access-control-allow-origin"),
+          origin,
+        );
+        assert.match(preflight.headers.get("vary"), /Origin/i);
+        for (const foreign of [
+          "https://unifiedcard.pages.dev.example.org",
+          "null",
+        ]) {
+          const denied = await fetch(base + "/api/config", {
+            headers: { Origin: foreign },
+          });
+          assert.equal(denied.status, 403);
+          assert.equal(denied.headers.get("access-control-allow-origin"), null);
+        }
+
         const browser = await chromium.launch({
           executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
         });

@@ -13,6 +13,13 @@ insert into network_routers(network_id,name,version,address,enabled) values(nb,'
 insert into plans(name) values('acceptance') returning id into p;
 insert into plan_versions(plan_id,price,quota,validity,rate,bps) values(p,10,100001000000,600,0.2,2000) returning id into v;
 insert into card_batches(version_id) values(v) returning id into batch;
+update ur.launch_controls set enabled=false;
+begin
+ insert into cards(batch_id,code_hash,tail) values(batch,code,'test');
+exception when insufficient_privilege then caught:=true; end;
+if not caught then raise exception 'card issue enabled during preview'; end if;
+caught:=false;
+update ur.launch_controls set enabled=true where operation in ('issue','radius','withdraw','payout');
 insert into cards(batch_id,code_hash,tail) values(batch,code,'test') returning id into card;
 perform open_session('192.0.2.1',code,'device',a::text,'one');
 begin

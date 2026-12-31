@@ -1,3 +1,4 @@
+import { apiCors } from "./ops/cors.mjs";
 import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
@@ -28,6 +29,7 @@ redis.on("error", () => {});
 if (configured) redis.connect().catch(() => {});
 const app = express();
 app.set("trust proxy", "loopback");
+app.use("/api", apiCors);
 app.use(
   helmet({
     contentSecurityPolicy: {

@@ -1,10 +1,11 @@
+import { apiOrigin } from "./api-origin";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import QR from "qrcode";
 import regions from "./regions.json";
 import "./style.css";
-const path = location.pathname.slice(1) || "customer";
+const path = location.pathname.replace(/^\/+|\/+$/g, "") || "customer";
 const areas: Record<string, string[]> = regions;
 const routes: Record<string, string> = {
   customer: "بوابة العميل",
@@ -96,6 +97,7 @@ const forms: Record<string, string[]> = {
   network_routers: ["router", "network_id", "name"],
   plans: [
     "plan",
+    "id",
     "name",
     "price",
     "rate",
@@ -117,7 +119,7 @@ const forms: Record<string, string[]> = {
 let db: SupabaseClient;
 async function api(op: string, d: object) {
   const token = (await db.auth.getSession()).data.session?.access_token;
-  const r = await fetch("/api/" + op, {
+  const r = await fetch(apiOrigin + "/api/" + op, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -131,13 +133,19 @@ async function api(op: string, d: object) {
 function input(name: string) {
   return (
     <label key={name}>
-      {fields[name]}
+      {name === "id" ? "معرّف الباقة عند إضافة إصدار (اختياري)" : fields[name]}
       <input
         name={name}
         required={
-          !["point", "quota", "upload", "download", "seconds", "bps"].includes(
-            name,
-          )
+          ![
+            "id",
+            "point",
+            "quota",
+            "upload",
+            "download",
+            "seconds",
+            "bps",
+          ].includes(name)
         }
         type={["password", "email"].includes(name) ? name : "text"}
         defaultValue={
@@ -230,7 +238,7 @@ function App() {
     ready && roles.length > 0 && ["owner", "admin", "pos"].includes(path);
   useEffect(() => {
     (async () => {
-      const r = await fetch("/api/config");
+      const r = await fetch(apiOrigin + "/api/config");
       const cfg = await r.json();
       if (!r.ok) return message(cfg.error);
       db = createClient(cfg.url, cfg.key, { auth: { persistSession: false } });
@@ -338,7 +346,11 @@ function App() {
             (data.networks || []).join("، "),
         );
       }
-      if (op === "change") {
+      if (op === "plan" && !d.id) delete d.id;
+      if (op === "manage_catalog") {
+        const { error } = await db.rpc("manage_catalog", d);
+        if (error) throw error;
+      } else if (op === "change") {
         const { error } = await db.rpc("change_card", d);
         if (error) throw error;
       } else if (op === "issue") {
@@ -619,6 +631,64 @@ function App() {
                                 {a === "paid" ? "تأكيد الصرف" : "رفض"}
                               </button>
                             ))}
+                          {(admin || path === "owner") &&
+                            ["plans", "networks", "network_routers"].includes(
+                              tab,
+                            ) && (
+                              <button
+                                disabled={busy}
+                                onClick={() => {
+                                  const name = prompt(
+                                    "الاسم الجديد",
+                                    r.name,
+                                  )?.trim();
+                                  const actions: Record<string, string> = {
+                                    plans: "plan_name",
+                                    networks: "network_name",
+                                    network_routers: "router_name",
+                                  };
+                                  if (name && name !== r.name)
+                                    run("manage_catalog", {
+                                      action: actions[tab],
+                                      target: r.id,
+                                      details: { name },
+                                    });
+                                }}
+                              >
+                                تعديل الاسم
+                              </button>
+                            )}
+                          {((admin &&
+                            ["plans", "sales_points"].includes(tab)) ||
+                            (roles.includes("super_admin") &&
+                              path === "admin" &&
+                              tab === "profiles")) && (
+                            <button
+                              disabled={busy}
+                              onClick={() => {
+                                const actions: Record<string, string> = {
+                                  plans: "plan_enabled",
+                                  sales_points: "point_enabled",
+                                  profiles: "user_enabled",
+                                };
+                                if (
+                                  confirm(
+                                    r.enabled
+                                      ? "إيقاف التفعيل؟"
+                                      : "تفعيل السجل؟",
+                                  )
+                                ) {
+                                  run("manage_catalog", {
+                                    action: actions[tab],
+                                    target: r.id,
+                                    details: { enabled: !r.enabled },
+                                  });
+                                }
+                              }}
+                            >
+                              {r.enabled ? "إيقاف التفعيل" : "تفعيل"}
+                            </button>
+                          )}
                           {admin && tab === "networks" && (
                             <button
                               disabled={busy}
